@@ -136,8 +136,8 @@ Imported from `ChiChou/patente-data` at
 `bead8850f3732894f3d9875dba8adcd8ef8da68b` (the `ab-explanations` checkout).
 The tracked tree was copied into `Rotonda/data` without nested Git metadata,
 databases, or generated asset directories. Historical review reports retain their
-original paths and timestamps as evidence. The sibling checkout remains a local
-history backup; the app no longer reads it. Future changes belong in this monorepo.
+original paths and timestamps as evidence. That repository and its local checkout have since been removed; this directory is the
+only copy. Future changes belong in this monorepo.
 
 The duplicate `source/legacy/ab` and `translations/ab` inputs were removed. The A/B
 app adapter reads canonical bank CSVs and multilingual packs. Stable image names

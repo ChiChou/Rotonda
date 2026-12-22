@@ -95,6 +95,14 @@ Do not add new helper-language columns. Runtime translations are rows keyed by
 language. French and German **source-language quiz modes** are deferred, with
 translations and explanations off; see [the roadmap](../ROADMAP.md).
 
+## Proofreading fixes to app text
+
+`app/review_fixes.json` holds corrections applied last by `Scripts/build_content_db.py`, to
+translations, explanations, vocabulary, facts and headings. Official Italian statements and
+verdicts cannot be changed there. Each entry keeps the exact `from` text, so a changed source
+fails the build; update or remove the entry then. Entries are model-reviewed, not human-reviewed.
+Exports built from `data/` alone do not include them.
+
 ## Italian explanations, then localized explanations
 
 The active pipeline has no semantic review stage, by user request. Historical review

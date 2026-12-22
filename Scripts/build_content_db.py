@@ -26,6 +26,7 @@ importance per licence, a word <-> question index, per-chapter key words, facts 
 chapters, image groups for the sign gallery, and accent-folded search columns.
 """
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -74,6 +75,32 @@ def base_candidates(form: str) -> list[str]:
             if form.endswith(ending) and len(form) > len(ending) + 3:
                 out += [form[: -len(ending)] + b for b in bases]
     return [c for c in dict.fromkeys(out) if c != form]
+
+
+def apply_review_fixes(db: sqlite3.Connection, path: Path) -> None:
+    """Proofreading corrections to app text. `from` must still match, so a changed source fails here."""
+    fixes = json.loads(path.read_text())["fixes"] if path.exists() else []
+    columns = {"questions": {"expl_it"}, "question_texts": {"text", "explanation"},
+               "words": {"example_it", "pos"}, "word_texts": {"gloss", "note", "example"},
+               "facts": {"text_it"}, "fact_texts": {"topic", "text"},
+               "chapter_texts": {"title", "short"}}
+    keys = {"question_texts": "question_id", "word_texts": "word_id", "fact_texts": "fact_id",
+            "chapter_texts": "chapter_id"}
+    for fix in fixes:
+        table, column = fix["table"], fix["column"]
+        if column not in columns.get(table, ()):
+            raise ValueError(f"Review fix cannot change {table}.{column}")
+        where, args = f"{keys.get(table, 'id')} = ?", [fix["id"]]
+        if table in keys:
+            where, args = f"{where} AND language = ?", [*args, fix["language"]]
+        changed = db.execute(f"UPDATE {table} SET {column} = ? WHERE {where} AND {column} = ?",
+                             [fix["to"], *args, fix["from"]]).rowcount
+        if changed != 1:
+            raise ValueError(f"Stale review fix {table}.{column} {args}; update or remove it")
+        if (table, column) == ("question_texts", "text"):
+            folded = fold(fix["to"])
+            db.execute(f"UPDATE question_texts SET fold = ? WHERE {where}",
+                       ["" if folded == fix["to"].lower() else folded, *args])
 
 
 def short_title(title: str) -> str:
@@ -273,6 +300,7 @@ def main() -> None:
     parser.add_argument("--explanations-es", type=Path, default=ROOT / "data/app/explanations_es.json")
     parser.add_argument("--facts-es", type=Path, default=ROOT / "data/app/facts_es.json")
     parser.add_argument("--word-ids", type=Path, default=ROOT / "data/app/word_ids.json")
+    parser.add_argument("--review-fixes", type=Path, default=ROOT / "data/app/review_fixes.json")
     parser.add_argument("--output", type=Path, default=ROOT / "Rotonda/Resources/patente.db")
     args = parser.parse_args()
 
@@ -756,6 +784,9 @@ def build(args: argparse.Namespace) -> None:
         "word_count": str(len(words)),
         "fact_count": str(len(fact_ids)),
     }
+    if args.review_fixes.exists():
+        meta["content_version"] += "+" + hashlib.sha256(args.review_fixes.read_bytes()).hexdigest()[:12]
+    apply_review_fixes(out, args.review_fixes)
     out.executemany("INSERT INTO meta VALUES (?,?)", meta.items())
     out.commit()
     problems = out.execute("PRAGMA foreign_key_check").fetchall()
